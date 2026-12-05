@@ -1440,14 +1440,14 @@ jobs:
             title: runtime
             target: runtime
             binary: tunnel-client-runtime
-            image_name: openai/tunnel-client-runtime
+            image_name: tunnel-client-runtime
             cache_scope: tunnel-client-runtime-container
             contents_test: runtime_image_contents_test
           - flavor: runtime-cloudflared
             title: runtime-cloudflared
             target: runtime-cloudflared
             binary: tunnel-client-runtime-cloudflared
-            image_name: openai/tunnel-client-runtime-cloudflared
+            image_name: tunnel-client-runtime-cloudflared
             cache_scope: tunnel-client-runtime-cloudflared-container
             contents_test: runtime_cloudflared_image_contents_test
     permissions:
@@ -1457,7 +1457,7 @@ jobs:
       attestations: write
     env:
       REGISTRY: ghcr.io
-      IMAGE_NAME: ${{ matrix.image_name }}
+      IMAGE_NAME: ${{ github.repository_owner }}/${{ matrix.image_name }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Derive release metadata
