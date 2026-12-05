@@ -318,6 +318,7 @@ Which value comes from where:
   `tunnel-client admin tunnels create|list|get ...` with `OPENAI_ADMIN_KEY`.
 - `CONTROL_PLANE_API_KEY`: create it in Runtime API keys; this is the key used
   by `tunnel-client doctor` and `tunnel-client run`.
+- For [Kubernetes workload identity](docs/configuration.md#kubernetes-workload-identity), configure the OpenAI IDs and projected ServiceAccount token file.
 - For [AWS workload identity](docs/configuration.md#aws-workload-identity), set
   `CONTROL_PLANE_AWS_IDENTITY_PROVIDER_ID` and `CONTROL_PLANE_AWS_SERVICE_ACCOUNT_ID`.
 - `OPENAI_ADMIN_KEY`: only for `tunnel-client admin tunnels

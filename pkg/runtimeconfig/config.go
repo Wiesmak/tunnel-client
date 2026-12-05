@@ -650,8 +650,10 @@ func WriteUsage(fs *pflag.FlagSet, w io.Writer) {
 	_, _ = fmt.Fprintf(fs.Output(), "Usage of %s:\n", name)
 	fs.PrintDefaults()
 	_, _ = fmt.Fprintln(fs.Output(), "\nEnvironment variables:")
-	_, _ = fmt.Fprintln(fs.Output(), "  CONTROL_PLANE_API_KEY\tAPI key used to authenticate to the tunnel control plane (unless using AWS workload identity)")
+	_, _ = fmt.Fprintln(fs.Output(), "  CONTROL_PLANE_API_KEY\tAPI key used to authenticate to the tunnel control plane (unless using workload identity)")
 	_, _ = fmt.Fprintln(fs.Output(), "  CONTROL_PLANE_AWS_IDENTITY_PROVIDER_ID, CONTROL_PLANE_AWS_SERVICE_ACCOUNT_ID\tOpenAI IDs for AWS workload identity")
+	_, _ = fmt.Fprintln(fs.Output(), "  CONTROL_PLANE_K8S_IDENTITY_PROVIDER_ID, CONTROL_PLANE_K8S_SERVICE_ACCOUNT_ID\tOpenAI IDs for Kubernetes workload identity")
+	_, _ = fmt.Fprintln(fs.Output(), "  CONTROL_PLANE_K8S_TOKEN_FILE\tProjected Kubernetes ServiceAccount token file")
 	_, _ = fmt.Fprintln(fs.Output(), "  OPENAI_API_KEY\tAPI key env var used when CONTROL_PLANE_API_KEY unset")
 	_, _ = fmt.Fprintln(fs.Output(), "  CONTROL_PLANE_TUNNEL_ID\tIdentifier for this client/tunnel (required)")
 	_, _ = fmt.Fprintln(fs.Output(), "  CONTROL_PLANE_EXIT_ON_REQUIRED_UPGRADE\tExit with status 1 if the service requires a client upgrade at startup (default: false)")
@@ -684,6 +686,9 @@ func RegisterFlags(fs *pflag.FlagSet, flavor Flavor) {
 	fs.String("control-plane.api-key", "", "Reference to environment variable or file containing the control-plane API key (format env:VARNAME or file:/path/to/secret)")
 	fs.String("control-plane.aws-identity-provider-id", "", "OpenAI identity provider ID for AWS workload identity")
 	fs.String("control-plane.aws-service-account-id", "", "OpenAI service account ID for AWS workload identity")
+	fs.String("control-plane.k8s-identity-provider-id", "", "OpenAI identity provider ID for Kubernetes workload identity")
+	fs.String("control-plane.k8s-service-account-id", "", "OpenAI service account ID for Kubernetes workload identity")
+	fs.String("control-plane.k8s-token-file", "", "Projected Kubernetes ServiceAccount token file")
 	fs.String("control-plane.http-proxy", "", "Outbound HTTP proxy for the control plane (format <url|env:VAR>)")
 	fs.Int("control-plane.max-inflight", defaultControlPlaneMaxInFlight, "Capacity of the local polled-command buffer; polling pauses while the buffer is full (env.CONTROL_PLANE_MAX_INFLIGHT_REQUESTS, max 10000)")
 	fs.Duration("control-plane.poll-timeout", defaultControlPlanePollTimeout, "Long-poll timeout when fetching commands from the control plane (env.CONTROL_PLANE_POLL_TIMEOUT)")
@@ -1431,13 +1436,23 @@ func buildControlPlaneConfig(fs *pflag.FlagSet, lookupEnv func(string) (string, 
 		apiKeyFlagValue = flag.Value.String()
 	}
 
-	providerID := firstSet(getValue(fs, "control-plane.aws-identity-provider-id"), envOrDefault(lookupEnv, "CONTROL_PLANE_AWS_IDENTITY_PROVIDER_ID", ""))
-	serviceAccountID := firstSet(getValue(fs, "control-plane.aws-service-account-id"), envOrDefault(lookupEnv, "CONTROL_PLANE_AWS_SERVICE_ACCOUNT_ID", ""))
+	value := func(flag, env string) string {
+		return firstSet(getValue(fs, "control-plane."+flag), envOrDefault(lookupEnv, "CONTROL_PLANE_"+env, ""))
+	}
+	aws := workloadIdentityIDs{
+		providerID:       value("aws-identity-provider-id", "AWS_IDENTITY_PROVIDER_ID"),
+		serviceAccountID: value("aws-service-account-id", "AWS_SERVICE_ACCOUNT_ID"),
+	}
+	k8s := workloadIdentityIDs{
+		providerID:       value("k8s-identity-provider-id", "K8S_IDENTITY_PROVIDER_ID"),
+		serviceAccountID: value("k8s-service-account-id", "K8S_SERVICE_ACCOUNT_ID"),
+	}
+	tokenFile := value("k8s-token-file", "K8S_TOKEN_FILE")
 	apiKey, err := getControlPlaneAPIKey(apiKeyFlagValue, lookupEnv)
 	if err != nil {
 		return ControlPlaneConfig{}, err
 	}
-	tokenProvider, err := controlPlaneTokenProvider(apiKey, providerID, serviceAccountID, baseURL)
+	tokenProvider, err := controlPlaneTokenProvider(apiKey, aws, k8s, tokenFile, baseURL)
 	if err != nil {
 		return ControlPlaneConfig{}, err
 	}

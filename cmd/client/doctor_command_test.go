@@ -70,6 +70,29 @@ func TestDoctorSuccess(t *testing.T) {
 	require.Contains(t, stdout, canonicalChatGPTConnectorSettingsURL)
 }
 
+func TestDoctorKubernetesWorkloadIdentity(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("control_plane:\n  k8s_identity_provider_id: provider\n"), 0600))
+	stdout, stderr, err := executeCommand(t, map[string]string{
+		"HOME":                                 t.TempDir(),
+		"CONTROL_PLANE_K8S_SERVICE_ACCOUNT_ID": "sa",
+		"MCP_OAUTH_DISCOVERY":                  "disabled",
+	}, "doctor", "--config", path,
+		"--control-plane.k8s-token-file", "/var/run/openai/token",
+		"--control-plane.tunnel-id", "tunnel_0123456789abcdef0123456789abcdef",
+		"--mcp.server-url", server.URL+"/mcp",
+		"--health.listen-addr", "127.0.0.1:0",
+	)
+	require.NoError(t, err, stderr)
+	require.Contains(t, stdout, "CHECK control_plane_workload_identity")
+}
+
 func TestDoctorOAuthDiscoveryDisabled(t *testing.T) {
 	t.Parallel()
 

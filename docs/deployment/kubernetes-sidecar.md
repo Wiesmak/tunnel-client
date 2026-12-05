@@ -1,5 +1,7 @@
 # Kubernetes sidecar deployment
 
+For Kubernetes workload identity, mount the [projected ServiceAccount token](kubernetes-dedicated.md#projected-serviceaccount-token) only in the tunnel-client container.
+
 Run `tunnel-client` as a sidecar container in the same Pod as your MCP server. This is a good fit when the MCP server is reachable via `localhost`.
 
 ## Example (snippet)

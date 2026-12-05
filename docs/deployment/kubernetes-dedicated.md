@@ -76,3 +76,37 @@ For stateful `localhost` or non-sticky per-replica HTTP MCP servers, related
 session messages can likewise land on different backends and fail. Keep one
 `tunnel-client` per tunnel or use distinct tunnel IDs per replica unless the
 HTTP backend provides the session handling described above.
+
+## Projected ServiceAccount token
+
+To use [Kubernetes workload identity](../configuration.md#kubernetes-workload-identity),
+remove the API key from the Deployment and merge this fragment into its Pod spec.
+Use the ServiceAccount mapped in OpenAI. Mount the directory so kubelet's token
+replacements are visible. The client only needs read access to this volume and
+requires no Kubernetes API permissions.
+
+```yaml
+serviceAccountName: tunnel-client
+automountServiceAccountToken: false
+containers:
+  - name: tunnel-client
+    env:
+      - name: CONTROL_PLANE_K8S_IDENTITY_PROVIDER_ID
+        value: "<openai-provider-id>"
+      - name: CONTROL_PLANE_K8S_SERVICE_ACCOUNT_ID
+        value: "<openai-service-account-id>"
+      - name: CONTROL_PLANE_K8S_TOKEN_FILE
+        value: /var/run/openai/token
+    volumeMounts:
+      - name: openai-identity
+        mountPath: /var/run/openai
+        readOnly: true
+volumes:
+  - name: openai-identity
+    projected:
+      sources:
+        - serviceAccountToken:
+            audience: https://api.openai.com/v1
+            expirationSeconds: 3600
+            path: token
+```
