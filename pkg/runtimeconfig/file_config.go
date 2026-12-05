@@ -54,6 +54,9 @@ type fileControlPlaneConfig struct {
 	APIKey                *string           `yaml:"api_key"`
 	AWSIdentityProviderID *string           `yaml:"aws_identity_provider_id"`
 	AWSServiceAccountID   *string           `yaml:"aws_service_account_id"`
+	K8sIdentityProviderID *string           `yaml:"k8s_identity_provider_id"`
+	K8sServiceAccountID   *string           `yaml:"k8s_service_account_id"`
+	K8sTokenFile          *string           `yaml:"k8s_token_file"`
 	ClientCert            *string           `yaml:"client_cert"`
 	ClientKey             *string           `yaml:"client_key"`
 	HTTPProxy             *string           `yaml:"http_proxy"`
@@ -377,6 +380,9 @@ func (c fileConfig) toEnv(lookupEnv func(string) (string, bool)) (map[string]str
 	setBool(env, "CONTROL_PLANE_EXIT_ON_REQUIRED_UPGRADE", c.ControlPlane.ExitOnRequiredUpgrade)
 	setString(env, "CONTROL_PLANE_AWS_IDENTITY_PROVIDER_ID", c.ControlPlane.AWSIdentityProviderID)
 	setString(env, "CONTROL_PLANE_AWS_SERVICE_ACCOUNT_ID", c.ControlPlane.AWSServiceAccountID)
+	setString(env, "CONTROL_PLANE_K8S_IDENTITY_PROVIDER_ID", c.ControlPlane.K8sIdentityProviderID)
+	setString(env, "CONTROL_PLANE_K8S_SERVICE_ACCOUNT_ID", c.ControlPlane.K8sServiceAccountID)
+	setString(env, "CONTROL_PLANE_K8S_TOKEN_FILE", c.ControlPlane.K8sTokenFile)
 	setString(env, "CONTROL_PLANE_ORGANIZATION_ID", c.ControlPlane.OrganizationID)
 	setString(env, "CONTROL_PLANE_CLIENT_CERT", c.ControlPlane.ClientCert)
 	setString(env, "CONTROL_PLANE_CLIENT_KEY", c.ControlPlane.ClientKey)

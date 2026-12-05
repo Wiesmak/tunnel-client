@@ -299,6 +299,24 @@ and refreshes it before expiry while serving `https://api.openai.com`.
 The same configuration is available under `control_plane.aws_identity_provider_id`
 and `control_plane.aws_service_account_id` in YAML.
 
+## Kubernetes workload identity
+
+Register the cluster's ServiceAccount issuer with OpenAI and map the subject
+`system:serviceaccount:<namespace>:<name>` to an OpenAI project service account
+with tunnel read and use access. Configure all three settings and leave API key
+and AWS identity settings unset.
+
+| Environment variable | YAML field under `control_plane` | Flag |
+| --- | --- | --- |
+| `CONTROL_PLANE_K8S_IDENTITY_PROVIDER_ID` | `k8s_identity_provider_id` | `--control-plane.k8s-identity-provider-id` |
+| `CONTROL_PLANE_K8S_SERVICE_ACCOUNT_ID` | `k8s_service_account_id` | `--control-plane.k8s-service-account-id` |
+| `CONTROL_PLANE_K8S_TOKEN_FILE` | `k8s_token_file` | `--control-plane.k8s-token-file` |
+
+The first two settings are OpenAI IDs. The third is the path to the projected
+JWT. The client caches the exchanged credential in memory and reads the current
+JWT whenever it needs a fresh credential. This mode requires the global
+`https://api.openai.com` endpoint. See the [Pod configuration](deployment/kubernetes-dedicated.md#projected-serviceaccount-token).
+
 ## Commands
 
 - `init`: create a validated first-use profile and print the exact next commands.
@@ -413,7 +431,7 @@ Configure both existing `control_plane.client_cert` and `client_key` settings to
 select the same residency's mTLS endpoint. Requesting mTLS where the catalog has
 no mTLS endpoint fails configuration validation. MCP certificates remain separate.
 Certificate files load at startup; restart after rotation. The runtime API key
-remains required. AWS workload identity currently supports only the global
+remains required. AWS and Kubernetes workload identity support only the global
 ordinary-TLS endpoint.
 
 When residency is explicit, a supplied `base_url` must match its ordinary TLS
