@@ -66,28 +66,43 @@ func (s awsSubjectToken) GetToken(ctx context.Context, _ auth.HTTPDoer) (string,
 	return *out.WebIdentityToken, nil
 }
 
-func controlPlaneTokenProvider(apiKey, providerID, serviceAccountID string, baseURL *url.URL, policy tlsconfig.Policy) (func(context.Context) (string, error), error) {
-	if providerID == "" && serviceAccountID == "" {
+type workloadIdentityIDs struct {
+	providerID, serviceAccountID string
+}
+
+func controlPlaneTokenProvider(apiKey string, awsIDs, k8sIDs workloadIdentityIDs, tokenFile string, baseURL *url.URL, policy tlsconfig.Policy) (func(context.Context) (string, error), error) {
+	useAWS := awsIDs != (workloadIdentityIDs{})
+	useK8s := k8sIDs != (workloadIdentityIDs{}) || tokenFile != ""
+	if !useAWS && !useK8s {
 		return nil, ValidateControlPlaneAPIKey(apiKey)
 	}
-	if apiKey != "" {
-		return nil, errors.New("configure only one of an API key and AWS workload identity")
+	if apiKey != "" || (useAWS && useK8s) {
+		return nil, errors.New("configure only one of an API key, AWS workload identity and Kubernetes workload identity")
 	}
 	if strings.TrimSuffix(baseURL.String(), "/") != DefaultControlPlaneBaseURL {
-		return nil, errors.New("AWS workload identity requires https://api.openai.com")
+		return nil, errors.New("workload identity requires https://api.openai.com")
+	}
+	ids := awsIDs
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	var provider auth.SubjectTokenProvider = awsSubjectToken{
+		policy:   policy,
+		observer: transport.NewTLSObserver(policy, "control_plane", logger, nil),
+	}
+	if useK8s {
+		if tokenFile == "" {
+			return nil, errors.New("Kubernetes workload identity requires a token file")
+		}
+		ids = k8sIDs
+		provider = auth.K8sServiceAccountTokenProvider(tokenFile)
 	}
 	exchange, err := transport.ApplyTLSPolicy(http.DefaultTransport, policy, false)
 	if err != nil {
 		return nil, err
 	}
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	identity, err := auth.NewWorkloadIdentityAuth(auth.WorkloadIdentity{
-		IdentityProviderID: providerID,
-		ServiceAccountID:   serviceAccountID,
-		Provider: awsSubjectToken{
-			policy:   policy,
-			observer: transport.NewTLSObserver(policy, "control_plane", logger, nil),
-		},
+		IdentityProviderID:   ids.providerID,
+		ServiceAccountID:     ids.serviceAccountID,
+		Provider:             provider,
 		RefreshBufferSeconds: 60,
 	})
 	if err != nil {
@@ -105,7 +120,7 @@ func controlPlaneTokenProvider(apiKey, providerID, serviceAccountID string, base
 			if oauthErr, ok := errors.AsType[*auth.OAuthError](err); ok {
 				return "", fmt.Errorf("OpenAI workload token exchange failed (HTTP %d)", oauthErr.StatusCode)
 			}
-			return "", errors.New("AWS workload authentication failed")
+			return "", errors.New("workload authentication failed")
 		}
 		return token, nil
 	}, nil
