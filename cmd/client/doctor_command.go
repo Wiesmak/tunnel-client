@@ -161,11 +161,15 @@ func runDoctor(fs *pflag.FlagSet, lookupEnv func(string) (string, bool)) doctorR
 			Summary: fmt.Sprintf("residency=%s endpoint=%s mTLS=%t; regional service availability is not verified", cfg.ControlPlane.Residency, cfg.ControlPlane.BaseURL.Host, cfg.ControlPlane.ClientCertificate != nil),
 		})
 	}
-	checks = append(checks, doctorCheck{
-		ID:      "control_plane_api_key",
-		Status:  doctorStatusPass,
-		Summary: doctorAPIKeySummary(fs, lookupEnv),
-	})
+	if cfg.ControlPlane.TokenProvider != nil {
+		checks = append(checks, doctorCheck{ID: "control_plane_workload_identity", Status: doctorStatusPass, Summary: "workload identity configured"})
+	} else {
+		checks = append(checks, doctorCheck{
+			ID:      "control_plane_api_key",
+			Status:  doctorStatusPass,
+			Summary: doctorAPIKeySummary(fs, lookupEnv),
+		})
+	}
 	checks = append(checks, doctorCanonicalWebPropertiesChecks()...)
 
 	mainBinding := cfg.MCP.MainChannelBinding()
