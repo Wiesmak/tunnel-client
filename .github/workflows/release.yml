@@ -626,7 +626,7 @@ jobs:
     name: Release
     outputs:
       prerelease: ${{ steps.release_meta.outputs.prerelease }}
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') && github.repository == 'openai/tunnel-client'
     needs:
       - build
       - source-export
